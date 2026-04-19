@@ -1,0 +1,89 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+:root {
+  /* ── Brand ─────────────────────────────── */
+  --orange:        #f77622;
+  --orange-light:  #fe7b27;
+  --orange-dark:   #9d4300;
+  --orange-soft:   rgba(247, 118, 34, 0.08);
+  --orange-glow:   rgba(247, 118, 34, 0.25);
+
+  /* ── Surface hierarchy ──────────────────── */
+  --surface-base:  #f9f9f9;
+  --surface-low:   #f3f3f3;
+  --surface-mid:   #e8e8e8;
+  --surface-high:  #e2e2e2;
+
+  /* ── Text ───────────────────────────────── */
+  --dark:          #181c27;
+  --muted:         #7a7a8a;
+  --subtle:        #b0b0bc;
+
+  /* ── Status ─────────────────────────────── */
+  --success:       #22c55e;
+  --success-soft:  rgba(34, 197, 94, 0.08);
+  --error:         #ef4444;
+  --error-soft:    rgba(239, 68, 68, 0.08);
+  --warning:       #f59e0b;
+  --warning-soft:  rgba(245, 158, 11, 0.08);
+  --info:          #3b82f6;
+  --info-soft:     rgba(59, 130, 246, 0.08);
+
+  /* ── Sidebar ────────────────────────────── */
+  --sidebar-bg:    #181c27;
+  --sidebar-width: 260px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background: var(--surface-base);
+  color: var(--dark);
+  font-family: 'Manrope', sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Typography helpers ─────────────────── */
+.font-display  { font-family: 'Plus Jakarta Sans', sans-serif; }
+.font-body     { font-family: 'Manrope', sans-serif; }
+
+/* ── Orange gradient (signature) ────────── */
+.grad-orange {
+  background: linear-gradient(135deg, var(--orange-dark), var(--orange-light));
+}
+
+/* ── Glass panel ────────────────────────── */
+.glass {
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* ── Scrollbar ──────────────────────────── */
+::-webkit-scrollbar       { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--surface-mid); border-radius: 99px; }
+
+/* ── Animations ─────────────────────────── */
+@keyframes pulse-ring {
+  0%   { transform: scale(1);   opacity: 0.6; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+.animate-fade-up    { animation: fade-up 0.35s ease forwards; }
+.animate-pulse-ring { animation: pulse-ring 2s ease-out infinite; }
+.animate-spin-slow  { animation: spin-slow 2s linear infinite; }
