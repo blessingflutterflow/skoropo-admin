@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import dynamic from 'next/dynamic';
 
 // Leaflet must be loaded client-side only — no SSR
@@ -18,10 +18,22 @@ interface ProviderLocation {
   updatedAt?:   { seconds: number };
 }
 
+interface FailedBooking {
+  id:               string;
+  lat:              number;
+  lng:              number;
+  service:          string;
+  broadcastStatus:  string;
+  createdAt?:       { seconds: number };
+}
+
 export default function MapPage() {
   const [providers, setProviders] = useState<ProviderLocation[]>([]);
+  const [failedRequests, setFailedRequests] = useState<FailedBooking[]>([]);
+  const [showFailed, setShowFailed] = useState(true);
   const [loading,   setLoading]   = useState(true);
 
+  // Fetch provider locations
   useEffect(() => {
     const unsub = onSnapshot(collection(db, 'provider_locations'), (snap) => {
       setProviders(
@@ -29,6 +41,33 @@ export default function MapPage() {
           .map(d => ({ uid: d.id, ...d.data() } as ProviderLocation))
           .filter(p => p.lat != null && p.lng != null)
       );
+    });
+    return () => unsub();
+  }, []);
+
+  // Fetch failed/rejected bookings
+  useEffect(() => {
+    const failedStatuses = [
+      'no_providers_online',
+      'no_providers_nearby',
+      'no_providers_for_service',
+    ];
+    const q = query(
+      collection(db, 'bookings'),
+      where('broadcastStatus', 'in', failedStatuses)
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      const failed = snap.docs
+        .map(d => ({
+          id: d.id,
+          lat: d.data().customerLat,
+          lng: d.data().customerLng,
+          service: d.data().service,
+          broadcastStatus: d.data().broadcastStatus,
+          createdAt: d.data().createdAt,
+        } as FailedBooking))
+        .filter(b => b.lat != null && b.lng != null);
+      setFailedRequests(failed);
       setLoading(false);
     });
     return () => unsub();
@@ -36,6 +75,7 @@ export default function MapPage() {
 
   const online    = providers.filter(p => p.isOnline && p.isAvailable).length;
   const onJob     = providers.filter(p => p.isOnline && !p.isAvailable).length;
+  const failedCount = failedRequests.length;
 
   return (
     <div style={{ padding: '36px 40px', height: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -55,7 +95,28 @@ export default function MapPage() {
         </div>
 
         {/* Legend + counts */}
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          {/* Toggle for failed requests */}
+          <button
+            onClick={() => setShowFailed(!showFailed)}
+            style={{
+              background: showFailed ? '#fee2e2' : 'var(--surface-mid)',
+              border: `1px solid ${showFailed ? '#fca5a5' : 'var(--border)'}`,
+              borderRadius: 14,
+              padding: '10px 18px',
+              textAlign: 'center',
+              cursor: 'pointer',
+              transition: 'all 0.15s',
+            }}
+          >
+            <div style={{ color: showFailed ? '#dc2626' : 'var(--muted)', fontSize: 11, fontWeight: 700, marginBottom: 2 }}>
+              FAILED REQUESTS
+            </div>
+            <div className="font-display" style={{ color: '#dc2626', fontSize: 24, fontWeight: 800, lineHeight: 1 }}>
+              {failedCount}
+            </div>
+          </button>
+
           <div style={{
             background: 'var(--success-soft)', borderRadius: 14,
             padding: '10px 18px', textAlign: 'center',
@@ -107,7 +168,7 @@ export default function MapPage() {
             Loading map…
           </div>
         ) : (
-          <ProviderMap providers={providers} />
+          <ProviderMap providers={providers} failedRequests={showFailed ? failedRequests : []} />
         )}
       </div>
     </div>

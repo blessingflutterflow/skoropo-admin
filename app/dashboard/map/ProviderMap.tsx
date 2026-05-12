@@ -15,6 +15,15 @@ interface ProviderLocation {
   updatedAt?:  { seconds: number };
 }
 
+interface FailedBooking {
+  id:               string;
+  lat:              number;
+  lng:              number;
+  service:          string;
+  broadcastStatus:  string;
+  createdAt?:       { seconds: number };
+}
+
 // Fix Leaflet's broken default icon paths in Next.js
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -44,6 +53,24 @@ const availableIcon = makeIcon('#22C55E');   // green
 const onJobIcon     = makeIcon('#F77622');   // orange
 const offlineIcon   = makeIcon('#94a3b8');   // grey
 
+// Red X icon for failed requests
+const failedIcon = L.divIcon({
+  className: '',
+  html: `
+    <div style="
+      width: 20px; height: 20px;
+      display: flex; align-items: center; justify-content: center;
+      background: #dc2626;
+      border: 2px solid white;
+      border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(220,38,38,0.4);
+      font-size: 12px; color: white; font-weight: 800;
+    ">✕</div>
+  `,
+  iconSize:   [20, 20],
+  iconAnchor: [10, 10],
+});
+
 function timeAgo(seconds?: number): string {
   if (!seconds) return 'Unknown';
   const diff = Math.floor(Date.now() / 1000) - seconds;
@@ -52,18 +79,22 @@ function timeAgo(seconds?: number): string {
   return `${Math.floor(diff / 3600)}h ago`;
 }
 
-// Recenter map when providers change
-function AutoFit({ providers }: { providers: ProviderLocation[] }) {
+// Recenter map when providers or failed requests change
+function AutoFit({ providers, failedRequests }: { providers: ProviderLocation[]; failedRequests: FailedBooking[] }) {
   const map = useMap();
   useEffect(() => {
-    if (providers.length === 0) return;
-    const bounds = L.latLngBounds(providers.map(p => [p.lat, p.lng]));
+    const allPoints = [
+      ...providers.map(p => [p.lat, p.lng]),
+      ...failedRequests.map(f => [f.lat, f.lng]),
+    ];
+    if (allPoints.length === 0) return;
+    const bounds = L.latLngBounds(allPoints as [number, number][]);
     map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 });
-  }, [providers.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [providers.length, failedRequests.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 
-export default function ProviderMap({ providers }: { providers: ProviderLocation[] }) {
+export default function ProviderMap({ providers, failedRequests = [] }: { providers: ProviderLocation[]; failedRequests?: FailedBooking[] }) {
   // Default centre: Pretoria
   const centre: [number, number] = [-25.7461, 28.1881];
 
@@ -79,8 +110,34 @@ export default function ProviderMap({ providers }: { providers: ProviderLocation
         attribution='&copy; <a href="https://openstreetmap.org">OpenStreetMap</a> contributors'
       />
 
-      <AutoFit providers={providers} />
+      <AutoFit providers={providers} failedRequests={failedRequests} />
 
+      {/* Failed request markers */}
+      {failedRequests.map(f => (
+        <Marker key={`failed-${f.id}`} position={[f.lat, f.lng]} icon={failedIcon}>
+          <Popup>
+            <div style={{ fontFamily: 'system-ui', minWidth: 200 }}>
+              <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: '#dc2626' }}>
+                Failed Request
+              </div>
+              <div style={{ fontSize: 12, marginBottom: 4, textTransform: 'capitalize' }}>
+                <strong>Service:</strong> {f.service?.replace(/_/g, ' ') ?? '—'}
+              </div>
+              <div style={{ fontSize: 12, marginBottom: 4, color: '#dc2626' }}>
+                <strong>Reason:</strong> {f.broadcastStatus?.replace(/_/g, ' ') ?? '—'}
+              </div>
+              <div style={{ fontSize: 11, color: '#64748b', marginTop: 8, fontFamily: 'monospace' }}>
+                {f.id.slice(0, 12)}…
+              </div>
+              <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                {f.createdAt?.seconds ? timeAgo(f.createdAt.seconds) + ' ago' : '—'}
+              </div>
+            </div>
+          </Popup>
+        </Marker>
+      ))}
+
+      {/* Provider markers */}
       {providers.map(p => {
         const icon   = !p.isOnline ? offlineIcon
                      : p.isAvailable ? availableIcon
